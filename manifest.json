@@ -1,0 +1,15 @@
+{
+  "name": "Rolador",
+  "version": "2.0.0",
+  "manifest_version": 1,
+  "description": "Rolador de dados e testes (atributos, resistências, perícias, iniciativa) com resultados compartilhados com a sala.",
+  "icon": "https://elluizdel09.github.io/rolador-2/icon.svg",
+  "background_url": "https://elluizdel09.github.io/rolador-2/background.html",
+  "action": {
+    "title": "Rolador",
+    "icon": "https://elluizdel09.github.io/rolador-2/icon.svg",
+    "popover": "https://elluizdel09.github.io/rolador-2/index.html",
+    "width": 340,
+    "height": 600
+  }
+}

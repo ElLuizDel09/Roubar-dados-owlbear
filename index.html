@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolador</title>
+<style>
+  :root {
+    --bg: #222639;
+    --text: #ffffff;
+    --muted: rgba(255, 255, 255, 0.6);
+    --accent: #bb99ff;
+    --on-accent: #1e2231;
+    --surface: rgba(255, 255, 255, 0.07);
+    --surface-hover: rgba(255, 255, 255, 0.14);
+    --line: rgba(255, 255, 255, 0.12);
+    --good: #8de3a5;
+    --bad: #ff8a8a;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 12px/1.35 "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  button, input { font: inherit; color: inherit; }
+  button {
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--surface);
+    cursor: pointer;
+    padding: 6px 4px;
+    transition: background 0.12s;
+  }
+  button:hover { background: var(--surface-hover); }
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button:disabled:hover { background: var(--surface); }
+  button.primary { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  button.primary:hover { filter: brightness(1.1); background: var(--accent); }
+  button.link { background: none; color: var(--muted); padding: 2px 4px; }
+  button.link:hover { background: none; color: var(--text); text-decoration: underline; }
+  input[type="number"] {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 3px 4px;
+    text-align: center;
+    width: 52px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  input[type="checkbox"], input[type="range"] { accent-color: var(--accent); }
+
+  #app { height: 100%; display: flex; flex-direction: column; padding: 10px; gap: 8px; }
+
+  /* Cabeçalho */
+  .top { display: grid; gap: 6px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { font-size: 14px; font-weight: 500; }
+  .switch { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .seg { display: flex; gap: 4px; flex: 1; }
+  .seg button { flex: 1; padding: 5px 2px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+  .hint { color: var(--muted); font-size: 11px; }
+  #biasRow { display: grid; gap: 2px; }
+  #biasRow .row { color: var(--muted); }
+
+  /* Abas */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .tabs button { flex: 1; background: none; }
+  .tabs button[aria-selected="true"] { background: var(--surface-hover); font-weight: 500; }
+  #content { flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; display: grid; align-content: start; gap: 10px; }
+  .group { display: grid; gap: 4px; }
+  .group h3 { margin: 0; font-size: 11px; font-weight: 400; color: var(--muted); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .dice { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .opts { display: flex; gap: 12px; align-items: center; color: var(--muted); flex-wrap: wrap; }
+  .opts label { display: flex; align-items: center; gap: 6px; }
+
+  .cell { position: relative; }
+  .cell > .roll { width: 100%; display: grid; justify-items: center; padding: 5px 2px; }
+  .cell .l { color: var(--muted); font-size: 11px; }
+  .cell .v { font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .cell .dot { position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; padding: 0; background: none; font-size: 10px; line-height: 16px; color: var(--accent); }
+  .skills { display: grid; gap: 2px; }
+  .skill { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 2px; }
+  .skill .dot { background: none; padding: 2px 0; color: var(--accent); }
+  .skill .name { display: flex; justify-content: space-between; padding: 4px 8px; text-align: left; }
+  .skill .name small { color: var(--muted); margin-left: 6px; }
+  .skill .v { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+  .sheet .cell { display: grid; justify-items: center; gap: 3px; padding: 4px 0; background: var(--surface); border-radius: var(--radius); }
+  .sheet .cell input { width: 48px; }
+
+  /* Mesa: resultado mais recente + histórico */
+  .table { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 6px; height: 214px; grid-template-rows: auto 1fr; }
+  .latest {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px;
+    padding: 6px 10px; border-radius: var(--radius); background: var(--surface);
+    border-left: 4px solid var(--accent);
+  }
+  .latest .who { color: var(--muted); font-size: 11px; }
+  .latest .what { font-weight: 500; }
+  .latest .total { grid-row: 1 / span 2; grid-column: 2; font-size: 28px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+  .latest .detail { grid-column: 1 / -1; color: var(--muted); font-size: 11px; word-break: break-word; }
+  .total.crit { color: var(--good); }
+  .total.fail { color: var(--bad); }
+  .empty { color: var(--muted); padding: 6px 2px; }
+  .feedwrap { min-height: 0; display: grid; grid-template-rows: 1fr auto; gap: 2px; }
+  #feed { overflow-y: auto; display: grid; align-content: start; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  #feed li {
+    display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 3px 8px;
+    border-left: 3px solid var(--accent); border-radius: 4px; background: rgba(255,255,255,0.03);
+  }
+  #feed li.own { background: var(--surface); }
+  #feed .sub { color: var(--muted); font-size: 11px; }
+  #feed .num { font-variant-numeric: tabular-nums; font-weight: 500; grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+  .tag { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .footer { display: flex; justify-content: space-between; align-items: center; }
+
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <div class="row">
+      <span class="title">Rolador</span>
+      <label class="switch" title="Envia suas rolagens para todos na sala">
+        <input type="checkbox" id="share"> Compartilhar com a sala
+      </label>
+    </div>
+    <div class="row">
+      <div class="seg" id="modes" role="group" aria-label="Modo do d20"></div>
+      <label class="switch" title="Mostra um aviso curto quando outro jogador rola e o painel está fechado">
+        <input type="checkbox" id="notify"> Avisos
+      </label>
+    </div>
+    <div id="biasRow" hidden>
+      <div class="row"><label for="bias">Viés para resultados altos (só privado)</label><output id="biasOut"></output></div>
+      <input id="bias" type="range" min="0" max="4" step="0.1">
+    </div>
+    <div class="hint" id="envHint" hidden></div>
+  </header>
+
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <main id="content"></main>
+
+  <section class="table" aria-live="polite">
+    <div id="latest"></div>
+    <div class="feedwrap">
+      <ul id="feed"></ul>
+      <div class="footer">
+        <button id="repeat" class="link" type="button" title="Repetir a última rolagem (tecla R)">Repetir última</button>
+        <button id="clear" class="link" type="button" title="Limpa só o histórico deste painel">Limpar histórico</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script src="obr-sdk.js"></script>
+<script src="rolador-core.js"></script>
+<script>
+/*
+ * Rolador 2 para Owlbear Rodeo.
+ * Usa só APIs documentadas do SDK oficial: OBR.onReady, OBR.player (nome e cor),
+ * OBR.broadcast (envio e recebimento), OBR.theme. Nada é enviado quando
+ * "Compartilhar" está desligado, e nada além do resultado da rolagem é enviado.
+ */
+(() => {
+  'use strict';
+
+  const Core = window.RoladorCore;
+  const OBR = window.OBR;
+  const inObr = Boolean(OBR && OBR.isAvailable);
+
+  /* ================== Dados da ficha ================== */
+  const ABILITIES = [
+    { k: 'for', ab: 'For', name: 'Força' },
+    { k: 'des', ab: 'Des', name: 'Destreza' },
+    { k: 'con', ab: 'Con', name: 'Constituição' },
+    { k: 'int', ab: 'Int', name: 'Inteligência' },
+    { k: 'sab', ab: 'Sab', name: 'Sabedoria' },
+    { k: 'car', ab: 'Car', name: 'Carisma' },
+  ];
+  const SKILLS = [
+    { id: 'acrobacia', name: 'Acrobacia', ab: 'des' },
+    { id: 'adestrar', name: 'Adestrar Animais', ab: 'sab' },
+    { id: 'arcanismo', name: 'Arcanismo', ab: 'int' },
+    { id: 'atletismo', name: 'Atletismo', ab: 'for' },
+    { id: 'atuacao', name: 'Atuação', ab: 'car' },
+    { id: 'enganacao', name: 'Enganação', ab: 'car' },
+    { id: 'furtividade', name: 'Furtividade', ab: 'des' },
+    { id: 'historia', name: 'História', ab: 'int' },
+    { id: 'intimidacao', name: 'Intimidação', ab: 'car' },
+    { id: 'intuicao', name: 'Intuição', ab: 'sab' },
+    { id: 'investigacao', name: 'Investigação', ab: 'int' },
+    { id: 'medicina', name: 'Medicina', ab: 'sab' },
+    { id: 'natureza', name: 'Natureza', ab: 'int' },
+    { id: 'percepcao', name: 'Percepção', ab: 'sab' },
+    { id: 'persuasao', name: 'Persuasão', ab: 'car' },
+    { id: 'prestidigitacao', name: 'Prestidigitação', ab: 'des' },
+    { id: 'religiao', name: 'Religião', ab: 'int' },
+    { id: 'sobrevivencia', name: 'Sobrevivência', ab: 'sab' },
+  ];
+  const DICE = [4, 6, 8, 10, 12, 20, 100];
+  const MODE_LABEL = { normal: 'Normal', vantagem: 'Vantagem', desvantagem: 'Desvantagem' };
+  const TABS = [['dados', 'Dados'], ['testes', 'Testes'], ['ficha', 'Ficha']];
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+  const byKey = (k) => ABILITIES.find((a) => a.k === k);
+
+  function defaultSheet() {
+    const scores = {};
+    ABILITIES.forEach((a) => { scores[a.k] = 10; });
+    return { scores, prof: 2, initBonus: 0, saves: {}, skills: {} };
+  }
+
+  /* ================== Estado ================== */
+  const state = {
+    share: Core.store.get('share', true),
+    notify: Core.store.get('notify', true),
+    bias: clamp(Number(Core.store.get('bias', 0)) || 0, 0, 4),
+    qty: clamp(Math.round(Number(Core.store.get('qty', 1))) || 1, 1, 20),
+    mod: clamp(Math.round(Number(Core.store.get('mod', 0))) || 0, -99, 99),
+    tab: Core.store.get('tab', 'dados'),
+    sheet: Object.assign(defaultSheet(), Core.store.get('sheet', {})),
+    last: Core.store.get('last', null),
+    mode: 'normal',
+    me: { name: 'Você', color: '#bb99ff' },
+  };
+  if (!TABS.some(([id]) => id === state.tab)) state.tab = 'dados';
+
+  const isSharing = () => inObr && state.share;
+  // O viés só existe fora do compartilhamento: rolagem enviada à mesa é sempre justa.
+  const biasOn = () => !isSharing() && state.bias > 0;
+
+  /* ================== Aleatoriedade ================== */
+  function fairInt(n) {            // uniforme em 1..n, sem viés de módulo
+    const limit = Math.floor(4294967296 / n) * n;
+    const buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+    return (buf[0] % n) + 1;
+  }
+  function biasedInt(n, bias) {    // P(X <= k) = (k/n)^(1+bias); só em rolagens privadas
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    const u = (buf[0] + 1) / 4294967296;
+    return clamp(Math.ceil(n * Math.pow(u, 1 / (1 + bias))), 1, n);
+  }
+  const die = (n) => (biasOn() ? biasedInt(n, state.bias) : fairInt(n));
+
+  /* ================== Regras ================== */
+  const abilityMod = (k) => Math.floor((state.sheet.scores[k] - 10) / 2);
+  const saveMod = (k) => abilityMod(k) + (state.sheet.saves[k] ? state.sheet.prof : 0);
+  const skillMod = (s) => abilityMod(s.ab) + state.sheet.prof * (state.sheet.skills[s.id] || 0);
+  const initMod = () => abilityMod('des') + state.sheet.initBonus;
+
+  function rollStat() {            // 4d6, descarta o menor
+    const dice = [die(6), die(6), die(6), die(6)];
+    const lowest = Math.min(...dice);
+    return { dice, lowest, total: dice.reduce((a, b) => a + b, 0) - lowest };
+  }
+
+  // Executa uma "especificação" e devolve os campos da rolagem.
+  function makeRoll(spec) {
+    if (spec.kind === 'geracao') {
+      if (spec.ref === 'all') {
+        const parts = [];
+        let sum = 0;
+        ABILITIES.forEach((a) => {
+          const r = rollStat();
+          state.sheet.scores[a.k] = r.total;
+          sum += r.total;
+          parts.push(`${a.ab} ${r.total}`);
+        });
+        return { kind: 'geracao', label: 'Gerar os seis atributos', formula: '4d6 ×6', rolls: [], sides: 6, mod: 0, mode: 'normal', total: sum, note: parts.join(', ') };
+      }
+      const a = byKey(spec.ref);
+      const r = rollStat();
+      state.sheet.scores[a.k] = r.total;
+      return { kind: 'geracao', label: `Gerar ${a.name}`, formula: '4d6 sem o menor', rolls: r.dice, sides: 6, mod: 0, mode: 'normal', total: r.total, note: `Descartou ${r.lowest}` };
+    }
+
+    let label; let mod; let sides = 20; let qty = 1;
+    if (spec.kind === 'atributo') { label = `Teste de ${byKey(spec.ref).name}`; mod = abilityMod(spec.ref); }
+    else if (spec.kind === 'resistencia') { label = `Resistência de ${byKey(spec.ref).name}`; mod = saveMod(spec.ref); }
+    else if (spec.kind === 'pericia') { const s = SKILLS.find((x) => x.id === spec.ref); label = s.name; mod = skillMod(s); }
+    else if (spec.kind === 'iniciativa') { label = 'Iniciativa'; mod = initMod(); }
+    else { label = 'Dado'; mod = spec.mod; sides = spec.sides; qty = spec.qty; }
+
+    const useMode = sides === 20 && qty === 1 && state.mode !== 'normal';
+    let rolls; let base;
+    if (useMode) {
+      rolls = [die(20), die(20)];
+      base = state.mode === 'vantagem' ? Math.max(...rolls) : Math.min(...rolls);
+    } else {
+      rolls = Array.from({ length: qty }, () => die(sides));
+      base = rolls.reduce((a, b) => a + b, 0);
+    }
+    return {
+      kind: spec.kind, label,
+      formula: `${qty}d${sides}${mod ? signed(mod) : ''}`,
+      rolls, sides, mod, mode: useMode ? state.mode : 'normal',
+      total: base + mod, note: '',
+    };
+  }
+
+  /* ================== Rolar, guardar e enviar ================== */
+  function roll(spec) {
+    state.last = spec;
+    Core.store.set('last', spec);
+    const sharing = isSharing();
+    const r = makeRoll(spec);
+    const entry = Object.assign(r, {
+      v: 1, id: Core.uid(),
+      name: state.me.name, color: state.me.color,
+      ts: Date.now(), own: true, private: !sharing,
+    });
+    Core.store.set('sheet', state.sheet);
+    Core.addToFeed(entry);
+    if (spec.kind === 'geracao' && state.tab === 'ficha') renderTab();
+    renderFeed();
+    if (sharing) send(entry);
+  }
+
+  function send(entry) {
+    // Só o resultado da rolagem e o nome/cor do jogador no Owlbear. Nada mais.
+    const payload = {
+      v: 1, id: entry.id, kind: entry.kind, label: entry.label, formula: entry.formula,
+      note: entry.note, rolls: entry.rolls, sides: entry.sides, mod: entry.mod,
+      mode: entry.mode, total: entry.total, name: entry.name, color: entry.color,
+    };
+    OBR.broadcast.sendMessage(Core.CHANNEL, payload, { destination: 'REMOTE' }).catch(() => {
+      entry.note = (entry.note ? entry.note + ' ' : '') + '(falha ao enviar)';
+      renderFeed();
+    });
+  }
+
+  const repeatLast = () => { if (state.last) roll(state.last); };
+
+  /* ================== DOM ================== */
+  const $ = (id) => document.getElementById(id);
+  function h(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => {
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+      else if (v === true) n.setAttribute(k, '');
+      else if (v !== false && v != null) n.setAttribute(k, v);
+    });
+    kids.flat().forEach((c) => n.append(c));
+    return n;
+  }
+
+  function keptRoll(e) {
+    if (e.sides !== 20 || e.kind === 'geracao') return null;
+    if (e.mode === 'vantagem') return Math.max(...e.rolls);
+    if (e.mode === 'desvantagem') return Math.min(...e.rolls);
+    return e.rolls.length === 1 ? e.rolls[0] : null;
+  }
+  function detailOf(e) {
+    if (e.note) return e.note;
+    const sep = e.mode !== 'normal' ? ' / ' : ' + ';
+    const extra = e.mode !== 'normal' ? ` (${MODE_LABEL[e.mode].toLowerCase()})` : '';
+    return `${e.formula}${extra}: ${e.rolls.join(sep)}`;
+  }
+  function critClass(e) {
+    const k = keptRoll(e);
+    if (k === 20) return 'crit';
+    if (k === 1) return 'fail';
+    return '';
+  }
+
+  /* ---------- Cabeçalho ---------- */
+  function renderHeader() {
+    $('share').checked = state.share && inObr;
+    $('share').disabled = !inObr;
+    $('notify').checked = state.notify;
+    $('biasRow').hidden = isSharing();
+    $('bias').value = state.bias;
+    $('biasOut').textContent = state.bias === 0 ? 'Justo' : state.bias.toFixed(1);
+    const hint = $('envHint');
+    hint.hidden = inObr;
+    hint.textContent = 'Fora do Owlbear Rodeo: tudo funciona, mas só localmente.';
+    $('modes').querySelectorAll('button').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode));
+    });
+  }
+
+  /* ---------- Abas ---------- */
+  function renderTabs() {
+    const nav = $('tabs');
+    nav.innerHTML = '';
+    TABS.forEach(([id, text]) => {
+      nav.append(h('button', {
+        type: 'button', role: 'tab', text, 'aria-selected': String(state.tab === id),
+        onclick: () => { state.tab = id; Core.store.set('tab', id); renderTabs(); renderTab(); },
+      }));
+    });
+  }
+
+  function profMark(level) { return level === 2 ? '◆' : level === 1 ? '●' : '○'; }
+
+  function renderTab() {
+    const box = $('content');
+    box.innerHTML = '';
+    if (state.tab === 'dados') box.append(...tabDice());
+    else if (state.tab === 'testes') box.append(...tabTests());
+    else box.append(...tabSheet());
+  }
+
+  function tabDice() {
+    const grid = h('div', { class: 'dice' }, DICE.map((s) => h('button', {
+      type: 'button', text: `d${s}`, title: `Rolar ${state.qty}d${s}${state.mod ? signed(state.mod) : ''}`,
+      onclick: () => roll({ kind: 'dado', sides: s, qty: state.qty, mod: state.mod }),
+    })));
+    const qty = h('input', { type: 'number', min: 1, max: 20, value: state.qty, inputmode: 'numeric',
+      onchange: (e) => { state.qty = clamp(Math.round(Number(e.target.value)) || 1, 1, 20); e.target.value = state.qty; Core.store.set('qty', state.qty); } });
+    const mod = h('input', { type: 'number', min: -99, max: 99, value: state.mod, inputmode: 'numeric',
+      onchange: (e) => { state.mod = clamp(Math.round(Number(e.target.value)) || 0, -99, 99); e.target.value = state.mod; Core.store.set('mod', state.mod); } });
+    return [
+      h('div', { class: 'group' }, h('h3', { text: 'Dados' }), grid),
+      h('div', { class: 'opts' },
+        h('label', {}, 'Quantidade', qty),
+        h('label', {}, 'Modificador', mod)),
+      h('div', { class: 'hint', text: 'Exemplos: 2d6, 3d8+2, 4d20−1. Vantagem e desvantagem valem para um único d20.' }),
+    ];
+  }
+
+  function cell(label, value, onRoll, dotLevel, onDot) {
+    const c = h('div', { class: 'cell' },
+      h('button', { type: 'button', class: 'roll', onclick: onRoll },
+        h('span', { class: 'l', text: label }), h('span', { class: 'v', text: signed(value) })));
+    if (onDot) c.append(h('button', { type: 'button', class: 'dot', text: profMark(dotLevel), title: 'Proficiência', onclick: onDot }));
+    return c;
+  }
+
+  function tabTests() {
+    const init = h('button', { type: 'button', class: 'primary', text: `Iniciativa ${signed(initMod())}`,
+      onclick: () => roll({ kind: 'iniciativa' }) });
+
+    const attrs = h('div', { class: 'grid3' }, ABILITIES.map((a) =>
+      cell(a.name, abilityMod(a.k), () => roll({ kind: 'atributo', ref: a.k }))));
+
+    const saves = h('div', { class: 'grid3' }, ABILITIES.map((a) =>
+      cell(a.ab, saveMod(a.k), () => roll({ kind: 'resistencia', ref: a.k }),
+        state.sheet.saves[a.k] ? 1 : 0,
+        () => { state.sheet.saves[a.k] = state.sheet.saves[a.k] ? 0 : 1; Core.store.set('sheet', state.sheet); renderTab(); })));
+
+    const skills = h('div', { class: 'skills' }, SKILLS.map((s) => {
+      const lvl = state.sheet.skills[s.id] || 0;
+      return h('div', { class: 'skill' },
+        h('button', { type: 'button', class: 'dot', text: profMark(lvl), title: 'Proficiência: nenhuma, proficiente, especialista',
+          onclick: () => { state.sheet.skills[s.id] = (lvl + 1) % 3; Core.store.set('sheet', state.sheet); renderTab(); } }),
+        h('button', { type: 'button', class: 'name', onclick: () => roll({ kind: 'pericia', ref: s.id }) },
+          h('span', {}, s.name, h('small', { text: byKey(s.ab).ab }))),
+        h('span', { class: 'v', text: signed(skillMod(s)) }));
+    }));
+
+    return [
+      init,
+      h('div', { class: 'group' }, h('h3', { text: 'Testes de atributo' }), attrs),
+      h('div', { class: 'group' }, h('h3', { text: 'Testes de resistência (○ clique no ponto para marcar proficiência)' }), saves),
+      h('div', { class: 'group' }, h('h3', { text: 'Perícias (○ nenhuma, ● proficiente, ◆ especialista)' }), skills),
+    ];
+  }
+
+  function numberField(value, min, max, onSet, width) {
+    return h('input', { type: 'number', min, max, value, inputmode: 'numeric', style: width ? `width:${width}px` : null,
+      onchange: (e) => { const v = clamp(Math.round(Number(e.target.value)) || 0, min, max); e.target.value = v; onSet(v); Core.store.set('sheet', state.sheet); } });
+  }
+
+  function tabSheet() {
+    const scores = h('div', { class: 'grid3 sheet' }, ABILITIES.map((a) => h('div', { class: 'cell' },
+      h('span', { class: 'l', text: a.name }),
+      numberField(state.sheet.scores[a.k], 1, 30, (v) => { state.sheet.scores[a.k] = v; }),
+      h('span', { class: 'hint', text: `mod ${signed(abilityMod(a.k))}` }),
+      h('button', { type: 'button', text: 'Gerar 4d6', title: '4d6 descartando o menor', onclick: () => roll({ kind: 'geracao', ref: a.k }) }))));
+    return [
+      h('div', { class: 'group' }, h('h3', { text: 'Valores de atributo (usados nos testes)' }), scores),
+      h('button', { type: 'button', class: 'primary', text: 'Gerar os seis atributos (4d6 sem o menor)', onclick: () => roll({ kind: 'geracao', ref: 'all' }) }),
+      h('div', { class: 'opts' },
+        h('label', {}, 'Bônus de proficiência', numberField(state.sheet.prof, 0, 9, (v) => { state.sheet.prof = v; })),
+        h('label', {}, 'Bônus de iniciativa', numberField(state.sheet.initBonus, -9, 20, (v) => { state.sheet.initBonus = v; }))),
+      h('div', { class: 'hint', text: 'A ficha fica só neste navegador e nunca é enviada. Gerar atributos substitui o valor atual.' }),
+    ];
+  }
+
+  /* ---------- Mesa (último resultado + histórico) ---------- */
+  function whoText(e) { return e.own ? `${e.name} (você)` : e.name; }
+
+  function renderFeed() {
+    const feed = Core.loadFeed();
+    const latest = $('latest');
+    latest.innerHTML = '';
+    const list = $('feed');
+    list.innerHTML = '';
+    $('repeat').disabled = !state.last;
+    $('clear').disabled = feed.length === 0;
+
+    if (!feed.length) {
+      latest.append(h('div', { class: 'empty', text: 'Nenhuma rolagem ainda. As rolagens da mesa aparecem aqui.' }));
+      return;
+    }
+    const e = feed[0];
+    const card = h('div', { class: 'latest', style: `border-left-color:${e.color}` },
+      h('div', { class: 'what' }, e.label, e.private ? h('span', { class: 'tag', text: 'privada' }) : null),
+      h('div', { class: 'total ' + critClass(e), text: String(e.total) }),
+      h('div', { class: 'who', text: whoText(e) }),
+      h('div', { class: 'detail', text: detailOf(e) }));
+    latest.append(card);
+
+    feed.slice(1).forEach((x) => {
+      list.append(h('li', { class: x.own ? 'own' : '', style: `border-left-color:${x.color}`, title: detailOf(x) },
+        h('span', {}, h('b', { text: x.label, style: 'font-weight:500' }), x.private ? h('span', { class: 'tag', text: 'privada' }) : null),
+        h('span', { class: 'num ' + critClass(x), text: String(x.total) }),
+        h('span', { class: 'sub', text: `${whoText(x)}, ${detailOf(x)}` })));
+    });
+  }
+
+  /* ================== Eventos fixos ================== */
+  $('modes').append(...Core.MODES.map((m) => h('button', {
+    type: 'button', 'data-mode': m, text: MODE_LABEL[m],
+    onclick: () => { state.mode = m; renderHeader(); },
+  })));
+  $('share').addEventListener('change', (e) => {
+    state.share = e.target.checked; Core.store.set('share', state.share); renderHeader();
+  });
+  $('notify').addEventListener('change', (e) => {
+    state.notify = e.target.checked; Core.store.set('notify', state.notify);
+  });
+  $('bias').addEventListener('input', (e) => {
+    state.bias = Number(e.target.value); Core.store.set('bias', state.bias); renderHeader();
+  });
+  $('repeat').addEventListener('click', repeatLast);
+  $('clear').addEventListener('click', () => { Core.clearFeed(); renderFeed(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); repeatLast(); }
+  });
+  // O histórico também é atualizado pela página de fundo (mesmo navegador).
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'rolador2:feed') renderFeed();
+  });
+
+  /* ================== Tema do Owlbear ================== */
+  function applyTheme(t) {
+    const r = document.documentElement.style;
+    const dark = t.mode === 'DARK';
+    r.setProperty('--bg', t.background.paper);
+    r.setProperty('--text', t.text.primary);
+    r.setProperty('--muted', t.text.secondary);
+    r.setProperty('--accent', t.primary.main);
+    r.setProperty('--on-accent', t.primary.contrastText);
+    r.setProperty('--surface', dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)');
+    r.setProperty('--surface-hover', dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)');
+    r.setProperty('--line', dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.15)');
+    r.setProperty('--good', dark ? '#8de3a5' : '#1b7f3b');
+    r.setProperty('--bad', dark ? '#ff8a8a' : '#c62828');
+  }
+
+  /* ================== Início ================== */
+  renderHeader();
+  renderTabs();
+  renderTab();
+  renderFeed();
+
+  if (inObr) {
+    OBR.onReady(async () => {
+      try {
+        state.me.name = (await OBR.player.getName()) || state.me.name;
+        state.me.color = (await OBR.player.getColor()) || state.me.color;
+      } catch (err) { /* mantém os padrões */ }
+      OBR.player.onChange((p) => { state.me.name = p.name; state.me.color = p.color; });
+
+      OBR.theme.getTheme().then(applyTheme).catch(() => {});
+      OBR.theme.onChange(applyTheme);
+
+      OBR.broadcast.onMessage(Core.CHANNEL, (event) => {
+        const incoming = Core.sanitizeRoll(event.data);
+        if (incoming && Core.addToFeed(incoming)) renderFeed();
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>
